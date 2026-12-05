@@ -1,0 +1,100 @@
+/* ============================================================================
+ * DSH × Liquid Glass (iOS 26) —— 材质模块的唯一参数表
+ * ----------------------------------------------------------------------------
+ * 叠在 design-platform.css 之上的一层「材质」。刻意不改组件结构、不改几何：
+ *
+ *   1) body 铺一张壁纸 —— 玻璃得有东西可透；
+ *   2) 只有「满幅表面」（.frame / .sidebarCol / .centerCol / 侧栏内容根 /
+ *      会话根）改成透明或玻璃；浮层、菜单、卡片继续用原来的不透明 token，
+ *      否则 --dsw-alias-bg-base 一改，MenuSurface / CodeBlock / ImageLightbox
+ *      这类弹层会变成「透出正文的虚框」。
+ *   3) 需要玻璃的少数表面自己加 backdrop-filter + 镜面高光。参数只在这里定义。
+ *
+ * 亮暗成对的值一律走 light-dark()：主题提供方在 <html> 上设置 color-scheme，
+ * 本层的每个色标随当前 palette 求值，因此这里不读取任何主题属性。
+ *
+ * 原始配置 → 变量对应：
+ *   --blur:20px   → --glass-blur
+ *   --sat:181%    → --glass-sat
+ *   --bri:1.18    → --glass-bri（亮色大面积面板按面积折到 1.06）
+ *   --alpha:.26   → --glass-alpha
+ *   --radius:39px → --glass-radius（只给浮起的大件；贴边列不套圆角）
+ *   --spec:.68    → --glass-spec（镜面高光与内阴影强度）
+ *   --shadow:.28  → --glass-shadow
+ *   --refract:25px→ --glass-refract（边缘折射光带的进深）
+ * ========================================================================= */
+
+:root {
+  /* ---- 材质参数 ---- */
+  --glass-tint: light-dark(rgb(255 255 255), rgb(24 28 38));
+  --glass-blur: 20px;
+  --glass-sat: 181%;
+  --glass-bri: 1.06;
+  --glass-alpha: .26;
+  --glass-edge: .32;
+  --glass-spec: .68;
+  --glass-shadow: .28;
+  --glass-radius: 39px;
+  --glass-radius-panel: 26px;
+  --glass-refract: 25px;
+
+  /* 列的「厚度」：亮色下白玻璃越铺越像纸，所以按面积折减。 */
+  --glass-col-sidebar: calc(var(--glass-alpha) * 1.15);
+  --glass-col-center: calc(var(--glass-alpha) * 1.02);
+
+  /* ---- 合成：任何表面贴上这三条就是一块玻璃 ---- */
+  --glass-surface:
+    radial-gradient(130% 96% at 12% -22%,
+      color-mix(in srgb, var(--glass-tint) calc(var(--glass-spec) * 72%), transparent), transparent 46%),
+    radial-gradient(90% 72% at 88% 112%,
+      color-mix(in srgb, var(--glass-tint) calc(var(--glass-spec) * 18%), transparent), transparent 55%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 130%), transparent),
+      color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent));
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bri));
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-spec) * 1.35)),
+    /* 边缘折射光带：--glass-refract 是它的进深，玻璃沿边框把光“带”进来一圈 */
+    inset 0 0 var(--glass-refract) rgba(255, 255, 255, calc(var(--glass-spec) * .16)),
+    inset 0 -1px 0 rgba(255, 255, 255, calc(var(--glass-spec) * .16)),
+    inset 1px 0 0 rgba(255, 255, 255, calc(var(--glass-spec) * .14)),
+    0 18px 44px -10px rgba(0, 0, 0, var(--glass-shadow)),
+    0 2px 8px rgba(0, 0, 0, calc(var(--glass-shadow) * .55));
+  --glass-hairline: rgba(255, 255, 255, var(--glass-edge));
+
+  /* ---- 壁纸：每个色标按 palette 成对给出 ---- */
+  --glass-wallpaper:
+    radial-gradient(90% 86% at 8% 0%,
+      light-dark(rgba(96, 146, 250, .52), rgba(38, 74, 176, .34)) 0%, transparent 60%),
+    radial-gradient(76% 78% at 62% 22%,
+      light-dark(rgba(178, 140, 240, .42), rgba(84, 44, 148, .30)) 0%, transparent 62%),
+    radial-gradient(78% 74% at 100% 46%,
+      light-dark(rgba(246, 150, 196, .46), rgba(132, 48, 96, .26)) 0%, transparent 62%),
+    radial-gradient(86% 80% at 78% 100%,
+      light-dark(rgba(246, 202, 130, .36), rgba(140, 104, 40, .18)) 0%, transparent 64%),
+    radial-gradient(96% 90% at 26% 100%,
+      light-dark(rgba(120, 222, 200, .40), rgba(20, 96, 86, .28)) 0%, transparent 66%),
+    linear-gradient(150deg,
+      light-dark(#e9eeff, #080b12) 0%,
+      light-dark(#f3ecff, #120f1c) 44%,
+      light-dark(#e9f7f3, #070f0f) 100%);
+}
+
+/* ---- 壁纸层 ----
+   原生窗口（darwin）本来就把 html/body 置透明去露 Electron vibrancy；
+   这里覆盖成壁纸，玻璃在两条路径上都成立。 */
+body {
+  background: var(--glass-wallpaper);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* 系统开启「降低透明度」时退回不透明底，避免可读性塌陷 */
+@media (prefers-reduced-transparency: reduce) {
+  body {
+    --glass-blur: 0px;
+    --glass-bri: 1;
+    background: light-dark(#f7f8fa, #151517);
+  }
+}

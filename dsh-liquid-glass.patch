@@ -1,0 +1,1744 @@
+diff --git a/packages/bundle/web-app/cordis.patch.yml b/packages/bundle/web-app/cordis.patch.yml
+index 09f0bf96..977c1f0e 100644
+--- a/packages/bundle/web-app/cordis.patch.yml
++++ b/packages/bundle/web-app/cordis.patch.yml
+@@ -282,6 +282,10 @@
+     - id: ui-theme
+       name: '@deepseek-ai/dsh-client-ui-theme'
+ 
++    # Liquid Glass material: lenses, stylesheet, and the General-settings row.
++    - id: ui-glass
++      name: '@deepseek-ai/dsh-client-ui-glass'
++
+     - id: locale
+       name: '@deepseek-ai/dsh-client-locale'
+ 
+diff --git a/packages/bundle/web-app/package.json b/packages/bundle/web-app/package.json
+index d99b2428..0fa79a64 100644
+--- a/packages/bundle/web-app/package.json
++++ b/packages/bundle/web-app/package.json
+@@ -136,6 +136,7 @@
+     "@deepseek-ai/dsh-client-ui-skill": "workspace:*",
+     "@deepseek-ai/dsh-client-ui-subagent": "workspace:*",
+     "@deepseek-ai/dsh-client-ui-theme": "workspace:*",
++    "@deepseek-ai/dsh-client-ui-glass": "workspace:*",
+     "@deepseek-ai/dsh-client-ui-tool": "workspace:*",
+     "@deepseek-ai/dsh-client-ui-trajectory": "workspace:*",
+     "@deepseek-ai/dsh-client-ui-user-questions": "workspace:*",
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+index 481836e1..1009a48d 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+@@ -4,7 +4,8 @@
+   flex-direction: column;
+   height: 100%;
+   min-width: 0;
+-  background: var(--dsw-alias-bg-base);
++  /* Liquid Glass: 底色交给 AppFrame 的中央列玻璃，这里保持透明。 */
++  background: transparent;
+ }
+ 
+ /* `conversation.hero.frame` contract on the home: layer decorations at negative z-index paint above this
+diff --git a/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css b/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+index fc64245a..e66b6bf8 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
++++ b/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+@@ -67,9 +67,14 @@
+      soft elevation tier. Fill: the input surface token (elevated in dark). */
+   border: 0;
+   --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
+-  border-radius: var(--dsw-radius-panel);
+-  background: var(--dsw-specific-input-major);
+-  box-shadow: var(--dsw-elevation-soft);
++  /* Liquid Glass：输入卡是整页最“厚”的一块玻璃——合成 surface 自带
++     顶部镜面、底部反光与投影，圆角单独一档，免得跟着 39 变成胶囊。 */
++  border-radius: var(--glass-radius-panel);
++  background: var(--glass-surface);
++  -webkit-backdrop-filter: var(--glass-filter);
++  backdrop-filter: var(--glass-filter);
++  box-shadow: var(--glass-rim);
++  isolation: isolate;
+   /* The draft text follows the Settings font-size preference (the textarea,
+      mirror, and backdrop all inherit from here, so the three layers stay in
+      step); the line height keeps the default 10px leading via the shared px
+@@ -461,3 +466,13 @@
+ .activity { display: flex; align-items: center; flex: none; }
+ .activity:empty { display: none; }
+ .activityExpanded { flex: 1; min-width: 0; }
++
++
++/* Liquid Glass 关闭态：输入卡回到原来的不透明填充与 elevation 阴影。 */
++:global(body[data-ds-glass='off']) .card {
++  border-radius: var(--dsw-radius-panel);
++  background: var(--dsw-specific-input-major);
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++  box-shadow: var(--dsw-elevation-soft);
++}
+diff --git a/packages/client/ui-glass/package.json b/packages/client/ui-glass/package.json
+new file mode 100644
+index 00000000..6bd80d40
+--- /dev/null
++++ b/packages/client/ui-glass/package.json
+@@ -0,0 +1,74 @@
++{
++  "name": "@deepseek-ai/dsh-client-ui-glass",
++  "description": "Liquid Glass module: Host-backed material lenses (blur, saturation, tint, radius, rim, shadow, refraction band) projected as --glass-* body variables, the glass stylesheet, and the General-settings row that tunes them live",
++  "version": "0.1.0",
++  "publishConfig": {
++    "access": "public"
++  },
++  "repository": {
++    "type": "git",
++    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
++    "directory": "packages/client/ui-glass"
++  },
++  "type": "module",
++  "main": "lib/index.js",
++  "types": "lib/types/index.d.ts",
++  "exports": {
++    ".": {
++      "types": "./lib/types/index.d.ts",
++      "default": "./lib/index.js"
++    },
++    "./client": {
++      "types": "./lib/types/client/index.d.ts",
++      "default": "./lib/client.js"
++    },
++    "./src/*": "./src/*",
++    "./package.json": "./package.json"
++  },
++  "dsh": {
++    "client": {
++      "inject": [
++        "@deepseek-ai/dsh-client-connection",
++        "@deepseek-ai/dsh-client-locale",
++        "@deepseek-ai/dsh-client-ui-renderer",
++        "@deepseek-ai/dsh-client-ui-settings",
++        "@deepseek-ai/dsh-api-remotes"
++      ],
++      "platform": "web"
++    }
++  },
++  "license": "MIT",
++  "peerDependencies": {
++    "@deepseek-ai/cordis": "workspace:~"
++  },
++  "devDependencies": {
++    "@deepseek-ai/cordis": "workspace:~",
++    "@deepseek-ai/dsh-api-remotes": "workspace:*",
++    "@deepseek-ai/dsh-client-connection": "workspace:*",
++    "@deepseek-ai/dsh-client-locale": "workspace:*",
++    "@deepseek-ai/dsh-client-store": "workspace:*",
++    "@deepseek-ai/dsh-client-ui-primitives": "workspace:*",
++    "@deepseek-ai/dsh-client-ui-renderer": "workspace:*",
++    "@deepseek-ai/dsh-client-ui-settings": "workspace:*",
++    "@deepseek-ai/dsh-client-ui-slots": "workspace:*",
++    "@deepseek-ai/dsh-host-webserver": "workspace:*",
++    "@deepseek-ai/dsh-settings": "workspace:*",
++    "react": "^19.3.1"
++  },
++  "files": [
++    "lib/index.js",
++    "lib/client.js",
++    "lib/styles",
++    "lib/types/**/*.d.ts",
++    "lib/types/**/*.d.ts.map",
++    "lib/**/*.js.map",
++    "src"
++  ],
++  "scripts": {
++    "bundle": "tsdown",
++    "watch": "tsdown --watch"
++  },
++  "dependencies": {
++    "@deepseek-ai/schemastery": "workspace:~"
++  }
++}
+diff --git a/packages/client/ui-glass/src/boot-glass.ts b/packages/client/ui-glass/src/boot-glass.ts
+new file mode 100644
+index 00000000..7bc2c1f7
+--- /dev/null
++++ b/packages/client/ui-glass/src/boot-glass.ts
+@@ -0,0 +1,33 @@
++/**
++ * Liquid Glass bootstrap row: installs the durable material values as body
++ * variables before the shell mounts, so the first painted frame already has
++ * the user's blur/tint rather than the stylesheet defaults.
++ * @module @deepseek-ai/dsh-client-ui-glass/boot-glass
++ */
++import type { IndexInjection } from '@deepseek-ai/dsh-host-webserver'
++import {
++  DEFAULT_GLASS, GLASS_ATTRIBUTE, GLASS_LENSES, GLASS_LENS_SPECS, glassLensValue,
++  type GlassSettings,
++} from './glass-settings.ts'
++
++/**
++ * Build the body script that plants the material variables.
++ * @param glass - current material values.
++ * @returns the inline script text.
++ */
++export function bootGlassBodyScript(glass: GlassSettings): string {
++  const lenses = GLASS_LENSES.map(lens =>
++    `\n  document.body.style.setProperty(${JSON.stringify(GLASS_LENS_SPECS[lens].variable)}, ${JSON.stringify(glassLensValue(lens, glass[lens]))})`).join('')
++  const off = glass.enabled ? '' : `\n  document.body.setAttribute(${JSON.stringify(GLASS_ATTRIBUTE)}, 'off')`
++  return `(() => {${lenses}${off}
++})()`
++}
++
++/**
++ * Bootstrap rows for the material.
++ * @param glass - current Host-backed material values.
++ * @returns the body script row.
++ */
++export function bootGlassInjections(glass: GlassSettings = DEFAULT_GLASS): IndexInjection[] {
++  return [{ kind: 'script', placement: 'body', text: bootGlassBodyScript(glass) }]
++}
+diff --git a/packages/client/ui-glass/src/client/GlassSettingsGroup.module.css b/packages/client/ui-glass/src/client/GlassSettingsGroup.module.css
+new file mode 100644
+index 00000000..b57b26a5
+--- /dev/null
++++ b/packages/client/ui-glass/src/client/GlassSettingsGroup.module.css
+@@ -0,0 +1,205 @@
++/* Liquid Glass settings group: same cell rhythm as the font rows (gap 8,
++ * padding 16/0, hairline separator); the lens region sits under the row with
++ * its own inset padding so the sliders read as one block. */
++
++.group {
++  display: flex;
++  flex-direction: column;
++}
++
++.row {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  padding: 16px 0;
++  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
++}
++
++.rowText {
++  flex: 1;
++  min-width: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++  padding-right: 24px;
++}
++
++.title {
++  font-size: 14px;
++  font-weight: 400;
++  line-height: 22px;
++  color: var(--dsw-alias-label-primary);
++}
++
++.desc {
++  font-size: 12px;
++  font-weight: 400;
++  line-height: 18px;
++  color: var(--dsw-alias-label-tertiary);
++}
++
++.control {
++  display: inline-flex;
++  align-items: center;
++  gap: 10px;
++}
++
++.more {
++  border: 0;
++  padding: 6px 10px;
++  border-radius: var(--dsw-radius-sm);
++  background: transparent;
++  color: var(--dsw-alias-label-secondary);
++  font: inherit;
++  font-size: 12px;
++  line-height: 18px;
++  cursor: pointer;
++}
++
++.more:hover {
++  background: var(--dsw-alias-bg-layer-2);
++  color: var(--dsw-alias-label-primary);
++}
++
++.region {
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++  padding: 12px 0 16px;
++  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
++}
++
++.lens {
++  display: grid;
++  grid-template-columns: 92px minmax(0, 1fr) 56px;
++  align-items: center;
++  gap: 12px;
++  padding: 6px 0;
++}
++
++.lensName {
++  font-size: 12.5px;
++  line-height: 20px;
++  color: var(--dsw-alias-label-secondary);
++}
++
++.lensValue {
++  text-align: right;
++  font-size: 12.5px;
++  line-height: 20px;
++  font-variant-numeric: tabular-nums;
++  color: var(--dsw-alias-label-primary);
++}
++
++/* Range: a 4px track on the module fill with the app's brand accent as the
++ * filled left side; the thumb is a small white puck with a hairline ring. */
++.range {
++  appearance: none;
++  -webkit-appearance: none;
++  width: 100%;
++  height: 22px;
++  margin: 0;
++  background: transparent;
++  cursor: pointer;
++}
++
++.range::-webkit-slider-runnable-track {
++  height: 4px;
++  border-radius: 999px;
++  background: linear-gradient(
++    to right,
++    var(--dsw-alias-brand-primary) 0%,
++    var(--dsw-alias-brand-primary) var(--dsh-range-fill, 50%),
++    var(--dsw-alias-bg-module-platform) var(--dsh-range-fill, 50%),
++    var(--dsw-alias-bg-module-platform) 100%);
++}
++
++.range::-moz-range-track {
++  height: 4px;
++  border-radius: 999px;
++  background: var(--dsw-alias-bg-module-platform);
++}
++
++.range::-moz-range-progress {
++  height: 4px;
++  border-radius: 999px;
++  background: var(--dsw-alias-brand-primary);
++}
++
++.range::-webkit-slider-thumb {
++  appearance: none;
++  -webkit-appearance: none;
++  width: 14px;
++  height: 14px;
++  margin-top: -5px;
++  border-radius: 50%;
++  background: var(--dsw-alias-bg-base, #fff);
++  border: 0.5px solid var(--dsw-alias-border-l4);
++  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
++}
++
++.range::-moz-range-thumb {
++  width: 14px;
++  height: 14px;
++  border-radius: 50%;
++  background: var(--dsw-alias-bg-base, #fff);
++  border: 0.5px solid var(--dsw-alias-border-l4);
++  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
++}
++
++.range:focus-visible {
++  outline: 2px solid var(--dsw-alias-brand-primary);
++  outline-offset: 4px;
++  border-radius: 6px;
++}
++
++.footer {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  padding-top: 8px;
++}
++
++.hint {
++  font-size: 12px;
++  line-height: 18px;
++  color: var(--dsw-alias-label-tertiary);
++}
++
++.reset {
++  flex: none;
++  border: 0.5px solid var(--dsw-alias-border-l3);
++  padding: 5px 12px;
++  border-radius: var(--dsw-radius-sm);
++  background: var(--dsw-alias-bg-module-platform);
++  color: var(--dsw-alias-label-secondary);
++  font: inherit;
++  font-size: 12px;
++  line-height: 18px;
++  cursor: pointer;
++}
++
++.reset:hover {
++  color: var(--dsw-alias-label-primary);
++  background: var(--dsw-alias-bg-layer-2);
++}
++
++@media (max-width: 767px) {
++  .row {
++    flex-direction: column;
++    align-items: stretch;
++  }
++
++  .rowText {
++    padding-right: 0;
++  }
++
++  .control {
++    justify-content: flex-end;
++  }
++
++  .lens {
++    grid-template-columns: 78px minmax(0, 1fr) 52px;
++  }
++}
+diff --git a/packages/client/ui-glass/src/client/GlassSettingsGroup.tsx b/packages/client/ui-glass/src/client/GlassSettingsGroup.tsx
+new file mode 100644
+index 00000000..cfbff1e4
+--- /dev/null
++++ b/packages/client/ui-glass/src/client/GlassSettingsGroup.tsx
+@@ -0,0 +1,97 @@
++/**
++ * Liquid Glass settings group: one row in the General section that owns the
++ * material — the on/off switch and eight lenses (blur, saturation, brightness,
++ * tint alpha, panel radius, rim specular, shadow, edge light band). The lenses
++ * expand under the row; values are read from the persisted settings document
++ * through the row store, never from the click echo.
++ */
++import { useId, useState, type CSSProperties } from 'react'
++import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
++import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
++import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
++import { GLASS_LENSES, GLASS_LENS_SPECS, type GlassLens } from '../glass-settings.ts'
++import type { createGlassRowStore } from './settings-store.ts'
++import css from './GlassSettingsGroup.module.css'
++
++/** Injected business face: the material writers supplied by the plugin. */
++export interface GlassSettingsInjected {
++  /** Switch the material on or off. */
++  setEnabled: (enabled: boolean) => void
++  /** Change one lens (integer within its range). */
++  setLens: (lens: GlassLens, value: number) => void
++  /** Restore every lens to its default. */
++  reset: () => void
++}
++
++/** Full component props: runtime share + store share + locale seat + injected face. */
++export type GlassSettingsGroupProps =
++  PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createGlassRowStore>>
++  & PropsLocale<'settings.glass'> & GlassSettingsInjected
++
++/**
++ * Render the material row and its lens region.
++ * @param props - composed slot props.
++ * @returns the General settings row for Liquid Glass.
++ */
++export function GlassSettingsGroup({ setEnabled, setLens, reset, ...shared }: GlassSettingsGroupProps) {
++  const [open, setOpen] = useState(false)
++  const regionId = useId()
++  const { useStore, t } = shared
++  const glass = useStore(state => state.glass)
++  return (
++    <div className={css.group}>
++      <div className={css.row}>
++        <div className={css.rowText}>
++          <div className={css.title}>{t('glass.title')}</div>
++          <div className={css.desc}>{t('glass.description')}</div>
++        </div>
++        <div className={css.control}>
++          <button
++            type="button"
++            className={css.more}
++            aria-expanded={open}
++            aria-controls={regionId}
++            onClick={() => { setOpen(value => !value) }}
++          >
++            {t(open ? 'glass.collapse' : 'glass.expand')}
++          </button>
++          <Switch
++            checked={glass.enabled}
++            label={t('glass.enable')}
++            onChange={(enabled) => { setEnabled(enabled) }}
++          />
++        </div>
++      </div>
++      {open && (
++        <div id={regionId} className={css.region}>
++          {GLASS_LENSES.map((lens) => {
++            const spec = GLASS_LENS_SPECS[lens]
++            return (
++              <label key={lens} className={css.lens}>
++                <span className={css.lensName}>{t(`glass.lens.${lens}` as const)}</span>
++                <input
++                  className={css.range}
++                  type="range"
++                  min={spec.min}
++                  max={spec.max}
++                  step={1}
++                  value={glass[lens]}
++                  aria-label={t(`glass.lens.${lens}` as const)}
++                  style={{ '--dsh-range-fill': `${Math.round(((glass[lens] - spec.min) / (spec.max - spec.min)) * 100)}%` } as CSSProperties}
++                  onChange={(event) => { setLens(lens, Number(event.currentTarget.value)) }}
++                />
++                <span className={css.lensValue}>{glass[lens]}{spec.unit === '%' ? '%' : 'px'}</span>
++              </label>
++            )
++          })}
++          <div className={css.footer}>
++            <span className={css.hint}>{t('glass.hint')}</span>
++            <button type="button" className={css.reset} onClick={() => { reset() }}>
++              {t('glass.reset')}
++            </button>
++          </div>
++        </div>
++      )}
++    </div>
++  )
++}
+diff --git a/packages/client/ui-glass/src/client/index.ts b/packages/client/ui-glass/src/client/index.ts
+new file mode 100644
+index 00000000..1f3afe3d
+--- /dev/null
++++ b/packages/client/ui-glass/src/client/index.ts
+@@ -0,0 +1,175 @@
++/**
++ * Browser half of the Liquid Glass module: owns the `ui-glass` settings form,
++ * plants the eight lenses on the document body (the only writer), and registers
++ * the General-settings row that tunes them.
++ * @module @deepseek-ai/dsh-client-ui-glass/client
++ */
++import type { Context as ClientContext } from '@deepseek-ai/cordis'
++import type { BoundActions } from '@deepseek-ai/dsh-client-ui-slots/client'
++// Type-only: the ctx.configForms Context merge. Cross-plugin collaboration
++// goes through the service, never a value import (client bundle purity gate).
++import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
++// Type-only: pulls the locale plugin's Context merge (ctx.locale).
++import type {} from '@deepseek-ai/dsh-client-locale/client'
++// Type-only: pulls the SlotRegistry service merge (ctx.slots).
++import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
++import {
++  DEFAULT_GLASS, GLASS_ATTRIBUTE, GLASS_ENABLED_FIELD, GLASS_LENS_SPECS, GLASS_SETTINGS_NAMESPACE,
++  glassLensValue, isGlassLensValue, sameGlass, sectionGlass,
++  type GlassLens, type GlassSection, type GlassSettings,
++} from '../glass-settings.ts'
++import { createGlassRowStore } from './settings-store.ts'
++import type { GlassSettingsInjected } from './GlassSettingsGroup.tsx'
++import { GlassSettingsGroup } from './GlassSettingsGroup.tsx'
++import { de, en, es, fr, ja, pt, ru, zh, type GlassKey } from './locales.ts'
++import { installGlassStyles } from './styles.ts'
++
++/** Locale namespace of the settings row copy. */
++export const GLASS_LOCALE_NAMESPACE = 'settings.glass'
++
++declare module '@deepseek-ai/dsh-client-ui-slots/client' {
++  interface LocaleNamespaceMap {
++    /** Liquid Glass settings row copy. */
++    'settings.glass': GlassKey
++  }
++}
++
++/** Required services: settings transport plus slots/locale for the row. */
++export const inject = ['slots', 'locale', 'remote', 'configForms']
++
++/** Document-level presenter for the material: the only writer of `--glass-*`. */
++class GlassPresenter {
++  private glass: GlassSettings = DEFAULT_GLASS
++
++  /**
++   * @param host - the `ui-glass` settings form.
++   */
++  constructor(private readonly host: ConfigForm<GlassSection>) {}
++
++  /** @returns the currently presented material. */
++  getGlass(): GlassSettings {
++    return this.glass
++  }
++
++  /**
++   * Adopt the accepted section and project it onto the body.
++   * @param section - accepted durable section.
++   * @returns true when the document was touched.
++   */
++  adopt(section: GlassSection): boolean {
++    const next = sectionGlass(section)
++    if (sameGlass(this.glass, next)) return false
++    this.glass = next
++    this.present()
++    return true
++  }
++
++  /** Write the current material onto the document. */
++  present(): void {
++    if (typeof document === 'undefined') return
++    const body = document.body
++    for (const lens of Object.keys(GLASS_LENS_SPECS) as GlassLens[]) {
++      body.style.setProperty(GLASS_LENS_SPECS[lens].variable, glassLensValue(lens, this.glass[lens]))
++    }
++    if (this.glass.enabled) body.removeAttribute(GLASS_ATTRIBUTE)
++    else body.setAttribute(GLASS_ATTRIBUTE, 'off')
++  }
++
++  /**
++   * Change one lens and save it in the settings document.
++   * @param lens - lens key.
++   * @param value - integer within the lens range.
++   */
++  setLens(lens: GlassLens, value: number): void {
++    if (!isGlassLensValue(lens, value)) {
++      const spec = GLASS_LENS_SPECS[lens]
++      throw new Error(`glass ${lens} ${value} is outside ${spec.min}..${spec.max}`)
++    }
++    if (this.glass[lens] === value) return
++    this.glass = Object.freeze({ ...this.glass, [lens]: value })
++    this.present()
++    this.write(this.host.set(GLASS_LENS_SPECS[lens].field, value))
++  }
++
++  /**
++   * Switch the material on or off.
++   * @param enabled - requested state.
++   */
++  setEnabled(enabled: boolean): void {
++    if (this.glass.enabled === enabled) return
++    this.glass = Object.freeze({ ...this.glass, enabled })
++    this.present()
++    this.write(this.host.set(GLASS_ENABLED_FIELD, enabled))
++  }
++
++  /** Restore every lens to its default in one settings mutation. */
++  reset(): void {
++    if (sameGlass(this.glass, DEFAULT_GLASS)) return
++    this.glass = DEFAULT_GLASS
++    this.present()
++    const ops = [
++      { op: 'set' as const, path: [GLASS_ENABLED_FIELD], value: DEFAULT_GLASS.enabled },
++      ...(Object.keys(GLASS_LENS_SPECS) as GlassLens[]).map(lens => ({
++        op: 'set' as const, path: [GLASS_LENS_SPECS[lens].field], value: DEFAULT_GLASS[lens],
++      })),
++    ]
++    this.write(this.host.mutate(ops))
++  }
++
++  /**
++   * Queue one settings write and re-adopt the accepted section when it settles,
++   * so a rejected write falls back to the durable value instead of the echo.
++   * @param operation - the settings write.
++   */
++  private write(operation: Promise<boolean>): void {
++    void operation.then(() => { this.adoptCurrent() }, () => { this.adoptCurrent() })
++  }
++
++  /** Re-read the accepted section after a write settles. */
++  adoptCurrent(): void {
++    const section = this.host.getSnapshot().value
++    if (section !== undefined) this.adopt(section)
++  }
++}
++
++/**
++ * Client plugin body: install the stylesheet, own the material presenter, and
++ * register the feature-owned settings row into the General section.
++ * @param ctx - client cordis context.
++ */
++export function apply(ctx: ClientContext): void {
++  installGlassStyles(ctx)
++  ctx.effect(() => ctx.locale.register(GLASS_LOCALE_NAMESPACE, { zh, en, ja, es, fr, de, ru, pt }), 'ui-glass: settings row dictionaries')
++  const host = ctx.configForms.get<GlassSection>(GLASS_SETTINGS_NAMESPACE)
++  const presenter = new GlassPresenter(host)
++  const store = createGlassRowStore()
++  let bound: BoundActions<typeof store> | undefined
++  const sync = (): void => {
++    const section = host.getSnapshot().value
++    if (section === undefined) return
++    const glass = sectionGlass(section)
++    presenter.adopt(section)
++    bound?.sync(glass, host.getSnapshot().revision ?? 0)
++  }
++  const stop = host.subscribe(sync)
++  ctx.effect(() => stop, 'ui-glass: settings subscription')
++  // First paint after plugin start matches the document the bootstrap row drew.
++  sync()
++
++  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
++    name: 'settings.general.item',
++    id: 'liquid-glass',
++    order: 12,
++    store,
++    locale: GLASS_LOCALE_NAMESPACE,
++    inject: (actions: BoundActions<typeof store>): GlassSettingsInjected => {
++      bound = actions
++      sync()
++      return {
++        setEnabled: (enabled) => { presenter.setEnabled(enabled) },
++        setLens: (lens, value) => { presenter.setLens(lens, value) },
++        reset: () => { presenter.reset() },
++      }
++    },
++  }, GlassSettingsGroup))
++}
+diff --git a/packages/client/ui-glass/src/client/locales.ts b/packages/client/ui-glass/src/client/locales.ts
+new file mode 100644
+index 00000000..550cb029
+--- /dev/null
++++ b/packages/client/ui-glass/src/client/locales.ts
+@@ -0,0 +1,160 @@
++/**
++ * `settings.glass` dictionaries: the Liquid Glass settings row copy.
++ * @module @deepseek-ai/dsh-client-ui-glass/client/locales
++ */
++
++/** Simplified Chinese dictionary (the key-set source of truth). */
++export const zh = {
++  'glass.title': '液态玻璃材质',
++  'glass.description': '把侧栏、正文与输入卡换成一层可调的玻璃；关闭后回到原来的不透明面板',
++  'glass.enable': '启用液态玻璃',
++  'glass.expand': '调整参数',
++  'glass.collapse': '收起参数',
++  'glass.lens.blur': '模糊',
++  'glass.lens.saturation': '色彩饱和',
++  'glass.lens.brightness': '亮度',
++  'glass.lens.alpha': '染色浓度',
++  'glass.lens.radius': '圆角',
++  'glass.lens.specular': '边缘高光',
++  'glass.lens.shadow': '投影',
++  'glass.lens.refract': '折射光带',
++  'glass.hint': '参数即时生效，写进这台设备的设置文档',
++  'glass.reset': '恢复默认',
++} satisfies Record<string, string>
++
++/** The settings.glass namespace key union. */
++export type GlassKey = keyof typeof zh
++
++
++/** English dictionary, checked complete against the zh key set. */
++export const en = {
++  'glass.title': 'Liquid glass material',
++  'glass.description': 'Turns the sidebar, reading pane, and composer into one tunable sheet of glass. Off restores the opaque surfaces',
++  'glass.enable': 'Enable liquid glass',
++  'glass.expand': 'Tune material',
++  'glass.collapse': 'Hide settings',
++  'glass.lens.blur': 'Blur',
++  'glass.lens.saturation': 'Saturation',
++  'glass.lens.brightness': 'Brightness',
++  'glass.lens.alpha': 'Tint',
++  'glass.lens.radius': 'Corner radius',
++  'glass.lens.specular': 'Edge highlight',
++  'glass.lens.shadow': 'Shadow',
++  'glass.lens.refract': 'Refraction band',
++  'glass.hint': 'Changes apply immediately and persist in this device settings document',
++  'glass.reset': 'Reset',
++} satisfies Record<keyof typeof zh, string>
++
++/** Japanese dictionary, checked complete against the zh key set. */
++export const ja = {
++  'glass.title': 'リキッドグラス素材',
++  'glass.description': 'サイドバー・本文・入力欄を調整可能なガラスにします。オフにすると元の不透明パネルに戻ります',
++  'glass.enable': 'リキッドグラスを有効化',
++  'glass.expand': 'パラメータを調整',
++  'glass.collapse': 'パラメータを閉じる',
++  'glass.lens.blur': 'ぼかし',
++  'glass.lens.saturation': '彩度',
++  'glass.lens.brightness': '明るさ',
++  'glass.lens.alpha': '着色',
++  'glass.lens.radius': '角丸',
++  'glass.lens.specular': 'エッジのハイライト',
++  'glass.lens.shadow': '影',
++  'glass.lens.refract': '屈折バンド',
++  'glass.hint': '変更は即時反映され、この端末の設定ドキュメントに保存されます',
++  'glass.reset': '既定値に戻す',
++} satisfies Record<keyof typeof zh, string>
++
++/** Spanish dictionary, checked complete against the zh key set. */
++export const es = {
++  'glass.title': 'Material de cristal líquido',
++  'glass.description': 'Convierte la barra lateral, el panel de lectura y el cuadro de entrada en una lámina de cristal ajustable. Desactivado restaura las superficies opacas',
++  'glass.enable': 'Activar cristal líquido',
++  'glass.expand': 'Ajustar material',
++  'glass.collapse': 'Ocultar ajustes',
++  'glass.lens.blur': 'Desenfoque',
++  'glass.lens.saturation': 'Saturación',
++  'glass.lens.brightness': 'Brillo',
++  'glass.lens.alpha': 'Tinte',
++  'glass.lens.radius': 'Radio de esquina',
++  'glass.lens.specular': 'Realce del borde',
++  'glass.lens.shadow': 'Sombra',
++  'glass.lens.refract': 'Banda de refracción',
++  'glass.hint': 'Los cambios se aplican al instante y se guardan en el documento de ajustes de este equipo',
++  'glass.reset': 'Restablecer',
++} satisfies Record<keyof typeof zh, string>
++
++/** French dictionary, checked complete against the zh key set. */
++export const fr = {
++  'glass.title': 'Matière verre liquide',
++  'glass.description': 'Transforme la barre latérale, le panneau de lecture et la zone de saisie en une feuille de verre réglable. Désactivé restaure les surfaces opaques',
++  'glass.enable': 'Activer le verre liquide',
++  'glass.expand': 'Régler la matière',
++  'glass.collapse': 'Masquer les réglages',
++  'glass.lens.blur': 'Flou',
++  'glass.lens.saturation': 'Saturation',
++  'glass.lens.brightness': 'Luminosité',
++  'glass.lens.alpha': 'Teinte',
++  'glass.lens.radius': 'Rayon des angles',
++  'glass.lens.specular': 'Reflet du bord',
++  'glass.lens.shadow': 'Ombre',
++  'glass.lens.refract': 'Bande de réfraction',
++  'glass.hint': "Les changements s'appliquent immédiatement et sont enregistrés dans le document de réglages de cet appareil",
++  'glass.reset': 'Réinitialiser',
++} satisfies Record<keyof typeof zh, string>
++
++/** German dictionary, checked complete against the zh key set. */
++export const de = {
++  'glass.title': 'Flüssigglas-Material',
++  'glass.description': 'Macht Seitenleiste, Lesefläche und Eingabefeld zu einer einstellbaren Glasfläche. Aus stellt die deckenden Flächen wieder her',
++  'glass.enable': 'Flüssigglas aktivieren',
++  'glass.expand': 'Material einstellen',
++  'glass.collapse': 'Einstellungen ausblenden',
++  'glass.lens.blur': 'Weichzeichnen',
++  'glass.lens.saturation': 'Sättigung',
++  'glass.lens.brightness': 'Helligkeit',
++  'glass.lens.alpha': 'Tönung',
++  'glass.lens.radius': 'Eckenradius',
++  'glass.lens.specular': 'Kantenlicht',
++  'glass.lens.shadow': 'Schatten',
++  'glass.lens.refract': 'Brechungsband',
++  'glass.hint': 'Änderungen wirken sofort und werden im Einstellungsdokument dieses Geräts gespeichert',
++  'glass.reset': 'Zurücksetzen',
++} satisfies Record<keyof typeof zh, string>
++
++/** Russian dictionary, checked complete against the zh key set. */
++export const ru = {
++  'glass.title': 'Материал «жидкое стекло»',
++  'glass.description': 'Превращает боковую панель, область чтения и поле ввода в настраиваемый лист стекла. Выключено — возвращает непрозрачные поверхности',
++  'glass.enable': 'Включить жидкое стекло',
++  'glass.expand': 'Настроить материал',
++  'glass.collapse': 'Скрыть параметры',
++  'glass.lens.blur': 'Размытие',
++  'glass.lens.saturation': 'Насыщенность',
++  'glass.lens.brightness': 'Яркость',
++  'glass.lens.alpha': 'Оттенок',
++  'glass.lens.radius': 'Радиус углов',
++  'glass.lens.specular': 'Блик по краю',
++  'glass.lens.shadow': 'Тень',
++  'glass.lens.refract': 'Полоса преломления',
++  'glass.hint': 'Изменения применяются сразу и сохраняются в документе настроек этого устройства',
++  'glass.reset': 'Сбросить',
++} satisfies Record<keyof typeof zh, string>
++
++/** Portuguese dictionary, checked complete against the zh key set. */
++export const pt = {
++  'glass.title': 'Material de vidro líquido',
++  'glass.description': 'Transforma a barra lateral, o painel de leitura e a caixa de entrada em uma lâmina de vidro ajustável. Desativado restaura as superfícies opacas',
++  'glass.enable': 'Ativar vidro líquido',
++  'glass.expand': 'Ajustar material',
++  'glass.collapse': 'Ocultar ajustes',
++  'glass.lens.blur': 'Desfoque',
++  'glass.lens.saturation': 'Saturação',
++  'glass.lens.brightness': 'Brilho',
++  'glass.lens.alpha': 'Tonalidade',
++  'glass.lens.radius': 'Raio do canto',
++  'glass.lens.specular': 'Realce da borda',
++  'glass.lens.shadow': 'Sombra',
++  'glass.lens.refract': 'Faixa de refração',
++  'glass.hint': 'As alterações aplicam-se na hora e ficam salvas no documento de ajustes deste dispositivo',
++  'glass.reset': 'Redefinir',
++} satisfies Record<keyof typeof zh, string>
+diff --git a/packages/client/ui-glass/src/client/settings-store.ts b/packages/client/ui-glass/src/client/settings-store.ts
+new file mode 100644
+index 00000000..fe829698
+--- /dev/null
++++ b/packages/client/ui-glass/src/client/settings-store.ts
+@@ -0,0 +1,38 @@
++/**
++ * Row store mirroring the material section from the Host settings snapshot.
++ * The row renders the documented state, never the click echo: every write is
++ * folded back by the Host and only then reaches the store.
++ * @module @deepseek-ai/dsh-client-ui-glass/client/settings-store
++ */
++import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
++import { DEFAULT_GLASS, type GlassSettings } from '../glass-settings.ts'
++
++/** Store state mirrored from the glass settings section. */
++export interface GlassRowState {
++  /** Persisted material values by lens plus the on/off switch. */
++  glass: GlassSettings
++  /** Service revision; -1 until first sync so revision 0 lands as a change. */
++  revision: number
++}
++
++/** Declared action shape giving the exported factory a stable return type. */
++type GlassRowActions = {
++  sync: (draft: GlassRowState, glass: GlassSettings, revision: number) => void
++}
++
++/**
++ * Declares the Liquid Glass row state and write surface.
++ * @returns the store handle.
++ */
++export function createGlassRowStore(): EngineStoreHandle<GlassRowState, GlassRowActions> {
++  return defineStore({
++    init: (): GlassRowState => ({ glass: DEFAULT_GLASS, revision: -1 }),
++    actions: {
++      sync: (d, glass, revision) => {
++        if (revision <= d.revision) return
++        d.glass = glass
++        d.revision = revision
++      },
++    },
++  })
++}
+diff --git a/packages/client/ui-glass/src/client/styles.ts b/packages/client/ui-glass/src/client/styles.ts
+new file mode 100644
+index 00000000..802664be
+--- /dev/null
++++ b/packages/client/ui-glass/src/client/styles.ts
+@@ -0,0 +1,13 @@
++/** Liquid Glass stylesheet: parameter block, wallpaper, and the reduced-transparency fallback. */
++import type { Context } from '@deepseek-ai/cordis'
++import '../styles/glass.css'
++
++/**
++ * Install the material stylesheet for the plugin lifetime.
++ * @param ctx - owning plugin context.
++ */
++export function installGlassStyles(ctx: Context): void {
++  // The stylesheet is a static module resource; nothing to undo beyond the
++  // module lifetime the bundle owns.
++  void ctx
++}
+diff --git a/packages/client/ui-glass/src/css-modules.d.ts b/packages/client/ui-glass/src/css-modules.d.ts
+new file mode 100644
+index 00000000..e0bddc15
+--- /dev/null
++++ b/packages/client/ui-glass/src/css-modules.d.ts
+@@ -0,0 +1,11 @@
++declare module '*.module.css' {
++  const classes: Record<string, string>
++  export default classes
++}
++
++declare module '*.css'
++
++declare module '*.css?inline' {
++  const css: string
++  export default css
++}
+diff --git a/packages/client/ui-glass/src/glass-settings.ts b/packages/client/ui-glass/src/glass-settings.ts
+new file mode 100644
+index 00000000..67897b9b
+--- /dev/null
++++ b/packages/client/ui-glass/src/glass-settings.ts
+@@ -0,0 +1,189 @@
++/**
++ * Liquid Glass material contract: the eight lenses (settings field, CSS
++ * variable, range, default, unit), the persisted section shape, and the
++ * projections both the Host bootstrap and the browser presenter share.
++ * @module @deepseek-ai/dsh-client-ui-glass/glass-settings
++ */
++import z from '@deepseek-ai/schemastery'
++
++/** Settings namespace owning the material. */
++export const GLASS_SETTINGS_NAMESPACE = 'ui-glass'
++
++/** One glass lens: settings field, CSS variable, accepted range, and default. */
++export interface GlassLensSpec {
++  /** Settings field carrying the lens. */
++  field: string
++  /** Body CSS custom property the lens drives. */
++  variable: string
++  /** Smallest accepted value. */
++  min: number
++  /** Largest accepted value. */
++  max: number
++  /** Value when the user-settings document has no override. */
++  default: number
++  /** Unit appended when projecting the lens onto the document. */
++  unit: 'px' | '%'
++}
++
++/** Settings field enabling or disabling the glass material. */
++export const GLASS_ENABLED_FIELD = 'glassEnabled'
++
++/**
++ * The eight material lenses, in settings order. Percent lenses are stored as
++ * integers and projected as `<n>%`; px lenses as `<n>px`. `--glass-alpha` is
++ * therefore stored as 26, not 0.26.
++ */
++export const GLASS_LENS_SPECS = {
++  blur: { field: 'glassBlur', variable: '--glass-blur', min: 0, max: 60, default: 20, unit: 'px' },
++  saturation: { field: 'glassSaturation', variable: '--glass-sat', min: 60, max: 300, default: 181, unit: '%' },
++  brightness: { field: 'glassBrightness', variable: '--glass-bri', min: 60, max: 180, default: 106, unit: '%' },
++  alpha: { field: 'glassAlpha', variable: '--glass-alpha', min: 0, max: 80, default: 26, unit: '%' },
++  radius: { field: 'glassRadius', variable: '--glass-radius-panel', min: 0, max: 48, default: 26, unit: 'px' },
++  specular: { field: 'glassSpecular', variable: '--glass-spec', min: 0, max: 120, default: 68, unit: '%' },
++  shadow: { field: 'glassShadow', variable: '--glass-shadow', min: 0, max: 100, default: 28, unit: '%' },
++  refract: { field: 'glassRefract', variable: '--glass-refract', min: 0, max: 40, default: 25, unit: 'px' },
++} as const satisfies Record<string, GlassLensSpec>
++
++/** Keys of the configurable material lenses. */
++export type GlassLens = keyof typeof GLASS_LENS_SPECS
++
++/** Lens keys in settings-panel order. */
++export const GLASS_LENSES: readonly GlassLens[] = ['blur', 'saturation', 'brightness', 'alpha', 'radius', 'specular', 'shadow', 'refract']
++
++/** Material values as stored and projected. */
++export interface GlassSettings {
++  /** Whether the glass material is applied at all. */
++  enabled: boolean
++  /** Backdrop blur radius in px. */
++  blur: number
++  /** Backdrop saturation percentage. */
++  saturation: number
++  /** Backdrop brightness percentage. */
++  brightness: number
++  /** White-tint alpha percentage. */
++  alpha: number
++  /** Floating-panel corner radius in px. */
++  radius: number
++  /** Rim highlight strength percentage. */
++  specular: number
++  /** Drop-shadow strength percentage. */
++  shadow: number
++  /** Edge light band width in px. */
++  refract: number
++}
++
++/** Material values applied when the user-settings document has no override. */
++export const DEFAULT_GLASS: GlassSettings = Object.freeze({
++  enabled: true,
++  blur: GLASS_LENS_SPECS.blur.default,
++  saturation: GLASS_LENS_SPECS.saturation.default,
++  brightness: GLASS_LENS_SPECS.brightness.default,
++  alpha: GLASS_LENS_SPECS.alpha.default,
++  radius: GLASS_LENS_SPECS.radius.default,
++  specular: GLASS_LENS_SPECS.specular.default,
++  shadow: GLASS_LENS_SPECS.shadow.default,
++  refract: GLASS_LENS_SPECS.refract.default,
++})
++
++/** CSS variable carrying the near-white tint red/green/blue triplet of the material. */
++export const GLASS_RGB_VARIABLE = '--glass-rgb'
++
++/** Body attribute switching the material off (surfaces fall back to the opaque tokens). */
++export const GLASS_ATTRIBUTE = 'data-ds-glass'
++
++/**
++ * Integer schema for one lens.
++ * @param spec - the lens range and default.
++ * @returns the validated number schema.
++ */
++export function glassLensSchema(spec: GlassLensSpec): z<number> {
++  return z.number().step(1).min(spec.min).max(spec.max).default(spec.default)
++}
++
++/** Material schema fragment shared by the Host config and the browser scope. */
++export const GlassSettingsSchema = {
++  [GLASS_ENABLED_FIELD]: z.boolean().default(true),
++  // Written out lens by lens: an Object.fromEntries spread erases the key
++  // literal types, and the durable section type depends on them.
++  glassBlur: glassLensSchema(GLASS_LENS_SPECS.blur),
++  glassSaturation: glassLensSchema(GLASS_LENS_SPECS.saturation),
++  glassBrightness: glassLensSchema(GLASS_LENS_SPECS.brightness),
++  glassAlpha: glassLensSchema(GLASS_LENS_SPECS.alpha),
++  glassRadius: glassLensSchema(GLASS_LENS_SPECS.radius),
++  glassSpecular: glassLensSchema(GLASS_LENS_SPECS.specular),
++  glassShadow: glassLensSchema(GLASS_LENS_SPECS.shadow),
++  glassRefract: glassLensSchema(GLASS_LENS_SPECS.refract),
++}
++
++/** The persisted section as the wire and the Host config both carry it. */
++export interface GlassSection {
++  /** Whether the material is applied. */
++  glassEnabled: boolean
++  /** Blur radius in px. */
++  glassBlur: number
++  /** Saturation percentage. */
++  glassSaturation: number
++  /** Brightness percentage. */
++  glassBrightness: number
++  /** Tint alpha percentage. */
++  glassAlpha: number
++  /** Floating-panel radius in px. */
++  glassRadius: number
++  /** Rim highlight percentage. */
++  glassSpecular: number
++  /** Drop-shadow percentage. */
++  glassShadow: number
++  /** Edge light band in px. */
++  glassRefract: number
++}
++
++/**
++ * Collect the material settings from an accepted section.
++ * @param section - accepted glass settings.
++ * @returns the frozen material values.
++ */
++export function sectionGlass(section: GlassSection): GlassSettings {
++  return Object.freeze({
++    enabled: section.glassEnabled,
++    blur: section.glassBlur,
++    saturation: section.glassSaturation,
++    brightness: section.glassBrightness,
++    alpha: section.glassAlpha,
++    radius: section.glassRadius,
++    specular: section.glassSpecular,
++    shadow: section.glassShadow,
++    refract: section.glassRefract,
++  })
++}
++
++/**
++ * Project one lens onto its CSS value.
++ * @param lens - lens key.
++ * @param value - accepted integer value.
++ * @returns the CSS value string, e.g. `20px` or `181%`.
++ */
++export function glassLensValue(lens: GlassLens, value: number): string {
++  const spec = GLASS_LENS_SPECS[lens]
++  return `${value}${spec.unit}`
++}
++
++/**
++ * Whether two material settings are equal (used to skip redundant presents).
++ * @param a - current values.
++ * @param b - candidate values.
++ * @returns true when every field matches.
++ */
++export function sameGlass(a: GlassSettings, b: GlassSettings): boolean {
++  return a.enabled === b.enabled && GLASS_LENSES.every(lens => a[lens] === b[lens])
++}
++
++/**
++ * Validate and narrow an accepted lens value.
++ * @param lens - lens key.
++ * @param value - candidate integer.
++ * @returns true when the value is an integer inside the lens range.
++ */
++export function isGlassLensValue(lens: GlassLens, value: number): boolean {
++  const spec = GLASS_LENS_SPECS[lens]
++  return Number.isInteger(value) && value >= spec.min && value <= spec.max
++}
+diff --git a/packages/client/ui-glass/src/index.ts b/packages/client/ui-glass/src/index.ts
+new file mode 100644
+index 00000000..9b9a26a3
+--- /dev/null
++++ b/packages/client/ui-glass/src/index.ts
+@@ -0,0 +1,90 @@
++/**
++ * Host registration for the Liquid Glass material: one settings namespace
++ * (`ui-glass`) whose lenses are volatile, and the bootstrap row that plants
++ * them on the document body before the shell mounts.
++ * @module @deepseek-ai/dsh-client-ui-glass
++ */
++import type {} from '@deepseek-ai/dsh-settings'
++import type { Volatile } from '@deepseek-ai/cordis'
++import type { Context } from '@deepseek-ai/cordis'
++import type {} from '@deepseek-ai/dsh-host-webserver'
++import z from '@deepseek-ai/schemastery'
++import { bootGlassInjections } from './boot-glass.ts'
++import { GlassSettingsSchema, type GlassSection } from './glass-settings.ts'
++
++export {
++  DEFAULT_GLASS, GLASS_ATTRIBUTE, GLASS_ENABLED_FIELD, GLASS_LENSES, GLASS_LENS_SPECS,
++  GLASS_RGB_VARIABLE, GLASS_SETTINGS_NAMESPACE, GlassSettingsSchema, glassLensValue, isGlassLensValue,
++  sameGlass, sectionGlass,
++  type GlassLens, type GlassLensSpec, type GlassSection, type GlassSettings,
++} from './glass-settings.ts'
++
++/** Live material preferences projected to the browser. */
++export interface Config {
++  /** Whether the Liquid Glass material is applied. */
++  glassEnabled: Volatile<boolean>
++  /** Backdrop blur radius in px. */
++  glassBlur: Volatile<number>
++  /** Backdrop saturation percentage. */
++  glassSaturation: Volatile<number>
++  /** Backdrop brightness percentage. */
++  glassBrightness: Volatile<number>
++  /** White-tint alpha percentage. */
++  glassAlpha: Volatile<number>
++  /** Floating-panel corner radius in px. */
++  glassRadius: Volatile<number>
++  /** Rim highlight strength percentage. */
++  glassSpecular: Volatile<number>
++  /** Drop-shadow strength percentage. */
++  glassShadow: Volatile<number>
++  /** Edge light band width in px. */
++  glassRefract: Volatile<number>
++}
++
++/** Live material lens values. */
++export const Config = z.object({
++  glassEnabled: GlassSettingsSchema.glassEnabled.volatile(),
++  glassBlur: GlassSettingsSchema.glassBlur.volatile(),
++  glassSaturation: GlassSettingsSchema.glassSaturation.volatile(),
++  glassBrightness: GlassSettingsSchema.glassBrightness.volatile(),
++  glassAlpha: GlassSettingsSchema.glassAlpha.volatile(),
++  glassRadius: GlassSettingsSchema.glassRadius.volatile(),
++  glassSpecular: GlassSettingsSchema.glassSpecular.volatile(),
++  glassShadow: GlassSettingsSchema.glassShadow.volatile(),
++  glassRefract: GlassSettingsSchema.glassRefract.volatile(),
++})
++
++/**
++ * Register the namespace policy and inject the material bootstrap row.
++ * @param ctx - Host plugin context.
++ * @param config - validated live material preferences.
++ */
++export function apply(ctx: Context, config: Config): void {
++  ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
++  const current = (): GlassSection => ({
++    glassEnabled: config.glassEnabled.get(),
++    glassBlur: config.glassBlur.get(),
++    glassSaturation: config.glassSaturation.get(),
++    glassBrightness: config.glassBrightness.get(),
++    glassAlpha: config.glassAlpha.get(),
++    glassRadius: config.glassRadius.get(),
++    glassSpecular: config.glassSpecular.get(),
++    glassShadow: config.glassShadow.get(),
++    glassRefract: config.glassRefract.get(),
++  })
++  ctx.on('webserver/index-inject', (table) => {
++    const section = current()
++    const settings = {
++      enabled: section.glassEnabled,
++      blur: section.glassBlur,
++      saturation: section.glassSaturation,
++      brightness: section.glassBrightness,
++      alpha: section.glassAlpha,
++      radius: section.glassRadius,
++      specular: section.glassSpecular,
++      shadow: section.glassShadow,
++      refract: section.glassRefract,
++    }
++    table.push(...bootGlassInjections(Object.freeze(settings)))
++  })
++}
+diff --git a/packages/client/ui-glass/src/styles/glass.css b/packages/client/ui-glass/src/styles/glass.css
+new file mode 100644
+index 00000000..6f6abd6e
+--- /dev/null
++++ b/packages/client/ui-glass/src/styles/glass.css
+@@ -0,0 +1,100 @@
++/* ============================================================================
++ * DSH × Liquid Glass (iOS 26) —— 材质模块的唯一参数表
++ * ----------------------------------------------------------------------------
++ * 叠在 design-platform.css 之上的一层「材质」。刻意不改组件结构、不改几何：
++ *
++ *   1) body 铺一张壁纸 —— 玻璃得有东西可透；
++ *   2) 只有「满幅表面」（.frame / .sidebarCol / .centerCol / 侧栏内容根 /
++ *      会话根）改成透明或玻璃；浮层、菜单、卡片继续用原来的不透明 token，
++ *      否则 --dsw-alias-bg-base 一改，MenuSurface / CodeBlock / ImageLightbox
++ *      这类弹层会变成「透出正文的虚框」。
++ *   3) 需要玻璃的少数表面自己加 backdrop-filter + 镜面高光。参数只在这里定义。
++ *
++ * 亮暗成对的值一律走 light-dark()：主题提供方在 <html> 上设置 color-scheme，
++ * 本层的每个色标随当前 palette 求值，因此这里不读取任何主题属性。
++ *
++ * 原始配置 → 变量对应：
++ *   --blur:20px   → --glass-blur
++ *   --sat:181%    → --glass-sat
++ *   --bri:1.18    → --glass-bri（亮色大面积面板按面积折到 1.06）
++ *   --alpha:.26   → --glass-alpha
++ *   --radius:39px → --glass-radius（只给浮起的大件；贴边列不套圆角）
++ *   --spec:.68    → --glass-spec（镜面高光与内阴影强度）
++ *   --shadow:.28  → --glass-shadow
++ *   --refract:25px→ --glass-refract（边缘折射光带的进深）
++ * ========================================================================= */
++
++:root {
++  /* ---- 材质参数 ---- */
++  --glass-tint: light-dark(rgb(255 255 255), rgb(24 28 38));
++  --glass-blur: 20px;
++  --glass-sat: 181%;
++  --glass-bri: 1.06;
++  --glass-alpha: .26;
++  --glass-edge: .32;
++  --glass-spec: .68;
++  --glass-shadow: .28;
++  --glass-radius: 39px;
++  --glass-radius-panel: 26px;
++  --glass-refract: 25px;
++
++  /* 列的「厚度」：亮色下白玻璃越铺越像纸，所以按面积折减。 */
++  --glass-col-sidebar: calc(var(--glass-alpha) * 1.15);
++  --glass-col-center: calc(var(--glass-alpha) * 1.02);
++
++  /* ---- 合成：任何表面贴上这三条就是一块玻璃 ---- */
++  --glass-surface:
++    radial-gradient(130% 96% at 12% -22%,
++      color-mix(in srgb, var(--glass-tint) calc(var(--glass-spec) * 72%), transparent), transparent 46%),
++    radial-gradient(90% 72% at 88% 112%,
++      color-mix(in srgb, var(--glass-tint) calc(var(--glass-spec) * 18%), transparent), transparent 55%),
++    linear-gradient(180deg,
++      color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 130%), transparent),
++      color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent));
++  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bri));
++  --glass-rim:
++    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-spec) * 1.35)),
++    /* 边缘折射光带：--glass-refract 是它的进深，玻璃沿边框把光“带”进来一圈 */
++    inset 0 0 var(--glass-refract) rgba(255, 255, 255, calc(var(--glass-spec) * .16)),
++    inset 0 -1px 0 rgba(255, 255, 255, calc(var(--glass-spec) * .16)),
++    inset 1px 0 0 rgba(255, 255, 255, calc(var(--glass-spec) * .14)),
++    0 18px 44px -10px rgba(0, 0, 0, var(--glass-shadow)),
++    0 2px 8px rgba(0, 0, 0, calc(var(--glass-shadow) * .55));
++  --glass-hairline: rgba(255, 255, 255, var(--glass-edge));
++
++  /* ---- 壁纸：每个色标按 palette 成对给出 ---- */
++  --glass-wallpaper:
++    radial-gradient(90% 86% at 8% 0%,
++      light-dark(rgba(96, 146, 250, .52), rgba(38, 74, 176, .34)) 0%, transparent 60%),
++    radial-gradient(76% 78% at 62% 22%,
++      light-dark(rgba(178, 140, 240, .42), rgba(84, 44, 148, .30)) 0%, transparent 62%),
++    radial-gradient(78% 74% at 100% 46%,
++      light-dark(rgba(246, 150, 196, .46), rgba(132, 48, 96, .26)) 0%, transparent 62%),
++    radial-gradient(86% 80% at 78% 100%,
++      light-dark(rgba(246, 202, 130, .36), rgba(140, 104, 40, .18)) 0%, transparent 64%),
++    radial-gradient(96% 90% at 26% 100%,
++      light-dark(rgba(120, 222, 200, .40), rgba(20, 96, 86, .28)) 0%, transparent 66%),
++    linear-gradient(150deg,
++      light-dark(#e9eeff, #080b12) 0%,
++      light-dark(#f3ecff, #120f1c) 44%,
++      light-dark(#e9f7f3, #070f0f) 100%);
++}
++
++/* ---- 壁纸层 ----
++   原生窗口（darwin）本来就把 html/body 置透明去露 Electron vibrancy；
++   这里覆盖成壁纸，玻璃在两条路径上都成立。 */
++body {
++  background: var(--glass-wallpaper);
++  background-attachment: fixed;
++  background-repeat: no-repeat;
++  background-size: cover;
++}
++
++/* 系统开启「降低透明度」时退回不透明底，避免可读性塌陷 */
++@media (prefers-reduced-transparency: reduce) {
++  body {
++    --glass-blur: 0px;
++    --glass-bri: 1;
++    background: light-dark(#f7f8fa, #151517);
++  }
++}
+diff --git a/packages/client/ui-glass/tsconfig.client.json b/packages/client/ui-glass/tsconfig.client.json
+new file mode 100644
+index 00000000..03a13237
+--- /dev/null
++++ b/packages/client/ui-glass/tsconfig.client.json
+@@ -0,0 +1,44 @@
++{
++  "extends": "../../../tsconfig.base.client.json",
++  "compilerOptions": {
++    "rootDir": "src",
++    "outDir": "lib/types",
++    "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo"
++  },
++  "include": [
++    "src"
++  ],
++  "references": [
++    {
++      "path": "../../../vendor/schemastery"
++    },
++    {
++      "path": "../locale/tsconfig.client.json"
++    },
++    {
++      "path": "../store"
++    },
++    {
++      "path": "../ui-renderer"
++    },
++    {
++      "path": "../ui-primitives"
++    },
++    {
++      "path": "../ui-slots"
++    },
++    {
++      "path": "../../host/webserver"
++    },
++    {
++      "path": "../../../vendor/cordis"
++    },
++    {
++      "path": "../ui-settings/tsconfig.client.json"
++    }
++  ],
++  "exclude": [
++    "src/index.ts",
++    "src/boot-glass.ts"
++  ]
++}
+diff --git a/packages/client/ui-glass/tsconfig.host.json b/packages/client/ui-glass/tsconfig.host.json
+new file mode 100644
+index 00000000..76b432e5
+--- /dev/null
++++ b/packages/client/ui-glass/tsconfig.host.json
+@@ -0,0 +1,27 @@
++{
++  "extends": "../../../tsconfig.base.json",
++  "compilerOptions": {
++    "rootDir": "src",
++    "outDir": "lib/types",
++    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
++  },
++  "files": [
++    "src/boot-glass.ts",
++    "src/glass-settings.ts",
++    "src/index.ts"
++  ],
++  "references": [
++    {
++      "path": "../../../vendor/cordis"
++    },
++    {
++      "path": "../../../vendor/schemastery"
++    },
++    {
++      "path": "../../host/webserver"
++    },
++    {
++      "path": "../../settings/settings"
++    }
++  ]
++}
+diff --git a/packages/client/ui-glass/tsconfig.json b/packages/client/ui-glass/tsconfig.json
+new file mode 100644
+index 00000000..2eca8205
+--- /dev/null
++++ b/packages/client/ui-glass/tsconfig.json
+@@ -0,0 +1,11 @@
++{
++  "files": [],
++  "references": [
++    {
++      "path": "./tsconfig.host.json"
++    },
++    {
++      "path": "./tsconfig.client.json"
++    }
++  ]
++}
+diff --git a/packages/client/ui-glass/tsdown.config.ts b/packages/client/ui-glass/tsdown.config.ts
+new file mode 100644
+index 00000000..3a0694bd
+--- /dev/null
++++ b/packages/client/ui-glass/tsdown.config.ts
+@@ -0,0 +1,6 @@
++import { clientBundle } from '../tsdown.client.ts'
++
++export default clientBundle(
++  import.meta.dirname,
++  ['lib/types/index.js'],
++)
+diff --git a/packages/client/ui-layout/src/client/AppFrame.module.css b/packages/client/ui-layout/src/client/AppFrame.module.css
+index 9eabceee..bdfac1bf 100644
+--- a/packages/client/ui-layout/src/client/AppFrame.module.css
++++ b/packages/client/ui-layout/src/client/AppFrame.module.css
+@@ -5,7 +5,8 @@
+   height: 100%;
+   box-sizing: border-box;
+   overflow: hidden;
+-  background: var(--dsw-alias-bg-base);
++  /* Liquid Glass：外壳不再铺底，壁纸在 body 上，由两列各自成玻璃。 */
++  background: transparent;
+ }
+ 
+ /* Only discrete collapse/expand and fold changes ease the tracks (the TSX holds
+@@ -61,8 +62,18 @@
+   grid-row: 1;
+   min-width: 0;
+   overflow: hidden;
+-  background: var(--dsw-specific-sidebar-fill);
+-  border-right: 0.5px solid var(--dsw-alias-border-l3);
++  /* Liquid Glass: 侧栏是一块贴在壁纸上的玻璃——壁纸在 body 上，
++     这里只负责染色、模糊和镜面边。geometry 不动，拖拽手柄的
++     绝对坐标仍按列宽计算。 */
++  background: linear-gradient(180deg,
++    color-mix(in srgb, var(--glass-tint) calc(var(--glass-col-sidebar) * 1.06), transparent),
++    color-mix(in srgb, var(--glass-tint) calc(var(--glass-col-sidebar) * .82), transparent));
++  -webkit-backdrop-filter: var(--glass-filter);
++  backdrop-filter: var(--glass-filter);
++  border-right: 0.5px solid var(--glass-hairline);
++  box-shadow:
++    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-spec) * 1.2)),
++    inset -1px 0 0 rgba(255, 255, 255, calc(var(--glass-spec) * .12));
+ }
+ 
+ .centerCol {
+@@ -72,6 +83,15 @@
+   display: flex;
+   flex-direction: column;
+   overflow: hidden;
++  /* 中央列比侧栏更“薄”一档：alpha 低一点，正文才不会浮在雾上。
++     它自己不再铺底色（ConversationRoot 的 bg-base 已置透明），
++     壁纸与侧栏的染色在这里保持连续。 */
++  background: linear-gradient(180deg,
++    color-mix(in srgb, var(--glass-tint) calc(var(--glass-col-center) * 1.00), transparent),
++    color-mix(in srgb, var(--glass-tint) calc(var(--glass-col-center) * .70), transparent));
++  -webkit-backdrop-filter: var(--glass-filter);
++  backdrop-filter: var(--glass-filter);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-spec) * .9));
+ }
+ 
+ .mainPanel {
+@@ -398,3 +418,25 @@
+ .overlayLayer > * {
+   pointer-events: auto;
+ }
++
++
++/* Liquid Glass 关闭态（设置面板里的开关）：表面退回 design-platform 的
++   不透明 token，玻璃的 backdrop-filter 与镜面全部撤掉。 */
++:global(body[data-ds-glass='off']) .frame {
++  background: var(--dsw-alias-bg-base);
++}
++
++:global(body[data-ds-glass='off']) .sidebarCol {
++  background: var(--dsw-specific-sidebar-fill);
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++  border-right: 0.5px solid var(--dsw-alias-border-l3);
++  box-shadow: none;
++}
++
++:global(body[data-ds-glass='off']) .centerCol {
++  background: var(--dsw-alias-bg-base);
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++  box-shadow: none;
++}
+diff --git a/packages/client/ui-sidebar/src/client/SidebarRoot.module.css b/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
+index 77c69c5c..5b3e3363 100644
+--- a/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
++++ b/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
+@@ -16,7 +16,9 @@
+   height: 100%;
+   padding: 6px var(--dsh-sidebar-inline-padding);
+   box-sizing: border-box;
+-  background: var(--dsw-specific-sidebar-fill);
++  /* Liquid Glass: 染色与模糊由 AppFrame 的 .sidebarCol 提供，
++     内容层保持透明，避免两层面板叠成不透明块。 */
++  background: transparent;
+   color: var(--dsw-alias-label-primary);
+   font-size: 14px;
+   /* The sidebar is elevated above the conversation surface, so a revealed
+@@ -635,7 +637,10 @@
+   inset-inline: 0;
+   bottom: 0;
+   height: 24px;
+-  background: linear-gradient(to bottom, transparent, var(--dsw-specific-sidebar-fill));
++  /* Liquid Glass: 渐隐要落到玻璃上，落到不透明 sidebar-fill 上会在栏底
++     压出一条与壁纸断开的白/黑条。 */
++  background: linear-gradient(to bottom, transparent,
++    color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * .9), transparent));
+   pointer-events: none;
+ }
+ 
+diff --git a/packages/client/ui-theme/src/boot-theme.ts b/packages/client/ui-theme/src/boot-theme.ts
+index fa7f1c28..6d4d3250 100644
+--- a/packages/client/ui-theme/src/boot-theme.ts
++++ b/packages/client/ui-theme/src/boot-theme.ts
+@@ -8,7 +8,8 @@
+ 
+ import type { IndexInjection } from '@deepseek-ai/dsh-host-webserver'
+ import {
+-  DEFAULT_FONT_SIZES, DEFAULT_PREFERENCE, FONT_ROLES, FONT_SIZE_SPECS, fontFamilyVariable, normalizeFontFamily,
++  DEFAULT_FONT_SIZES, DEFAULT_PREFERENCE, FONT_ROLES, FONT_SIZE_SPECS, fontFamilyVariable,
++  normalizeFontFamily,
+   type FontFamilies, type FontSizes, type ThemePreference,
+ } from './theme-settings.ts'
+ 
+@@ -25,7 +26,9 @@ function bootThemeStyle(preference: ThemePreference): string {
+ }
+ 
+ /** Build the body script that installs the palette selector and font variables. */
+-function bootThemeBodyScript(preference: ThemePreference, fontSizes: FontSizes, fontFamilies: FontFamilies): string {
++function bootThemeBodyScript(
++  preference: ThemePreference, fontSizes: FontSizes, fontFamilies: FontFamilies,
++): string {
+   const sizes = FONT_ROLES.map(role =>
+     `\n  document.body.style.setProperty(${JSON.stringify(FONT_SIZE_SPECS[role].variable)}, ${JSON.stringify(`${fontSizes[role]}px`)})`).join('')
+   const families = FONT_ROLES.flatMap((kind) => {
+diff --git a/packages/client/ui-theme/src/client/GlassSettingsGroup.module.css b/packages/client/ui-theme/src/client/GlassSettingsGroup.module.css
+deleted file mode 100644
+index e69de29b..00000000
+diff --git a/packages/client/ui-theme/src/client/GlassSettingsGroup.tsx b/packages/client/ui-theme/src/client/GlassSettingsGroup.tsx
+deleted file mode 100644
+index e69de29b..00000000
+diff --git a/packages/client/ui-theme/src/client/index.ts b/packages/client/ui-theme/src/client/index.ts
+index 14ef0c60..d31eff41 100644
+--- a/packages/client/ui-theme/src/client/index.ts
++++ b/packages/client/ui-theme/src/client/index.ts
+@@ -32,14 +32,17 @@ import {
+   DEFAULT_FONT_SIZES, DEFAULT_PREFERENCE, FONT_FAMILY_FIELDS, FONT_ROLES, FONT_SIZE_SPECS,
+   fontFamilyVariable, isFontSize, isThemePreference, normalizeFontFamily, sectionFontSizes,
+   THEME_PREFERENCE_FIELD, THEME_SETTINGS_NAMESPACE,
+-  type FontFamilies, type FontRole, type FontSizes, type ThemePreference, type ThemeSettings,
++  type FontFamilies, type FontRole, type FontSizes,
++  type ThemePreference, type ThemeSettings,
+ } from '../theme-settings.ts'
+ 
+ export type { AppearanceRowComponentProps, AppearanceRowInjected } from './AppearanceRow.tsx'
+ export type { FontSettingsGroupProps, FontSettingsInjected } from './FontSettingsGroup.tsx'
+ export type { AppearanceRowState, FontRowState } from './settings-store.ts'
+ export type { ThemeKey } from './locales.ts'
+-export type { FontFamilies, FontRole, FontSizes, ThemePreference, ThemeSettings } from '../theme-settings.ts'
++export type {
++  FontFamilies, FontRole, FontSizes, ThemePreference, ThemeSettings,
++} from '../theme-settings.ts'
+ 
+ /** Namespace owning this feature's settings-row copy. */
+ export const SETTINGS_NS = 'settings.theme'
+@@ -678,4 +681,5 @@ export function apply(ctx: ClientContext): void {
+       }
+     },
+   }, FontSettingsGroup))
++
+ }
+diff --git a/packages/client/ui-theme/src/client/settings-store.ts b/packages/client/ui-theme/src/client/settings-store.ts
+index 93cef0ef..c019c3d6 100644
+--- a/packages/client/ui-theme/src/client/settings-store.ts
++++ b/packages/client/ui-theme/src/client/settings-store.ts
+@@ -4,7 +4,9 @@
+  * row components read via props.useStore.
+  */
+ import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
+-import { DEFAULT_FONT_SIZES, type FontFamilies, type FontSizes, type ThemePreference } from '../theme-settings.ts'
++import {
++  DEFAULT_FONT_SIZES, type FontFamilies, type FontSizes, type ThemePreference,
++} from '../theme-settings.ts'
+ 
+ /** Store state mirrored from the theme snapshot. */
+ export interface AppearanceRowState {
+diff --git a/packages/client/ui-theme/src/index.ts b/packages/client/ui-theme/src/index.ts
+index bbc037ef..06a9cf8a 100644
+--- a/packages/client/ui-theme/src/index.ts
++++ b/packages/client/ui-theme/src/index.ts
+@@ -8,7 +8,9 @@ import z from '@deepseek-ai/schemastery'
+ import type { Context } from '@deepseek-ai/cordis'
+ import type {} from '@deepseek-ai/dsh-host-webserver'
+ import { bootThemeInjections } from './boot-theme.ts'
+-import { DEFAULT_PREFERENCE, FONT_SIZE_SPECS, fontSizeSchema, THEME_PREFERENCES } from './theme-settings.ts'
++import {
++  DEFAULT_PREFERENCE, FONT_SIZE_SPECS, fontSizeSchema, THEME_PREFERENCES,
++} from './theme-settings.ts'
+ 
+ export {
+   DEFAULT_FONT_SIZE, DEFAULT_PREFERENCE, FONT_SIZE_FIELD, FONT_SIZE_MAX, FONT_SIZE_MIN,
+diff --git a/packages/client/ui-theme/src/styles/glass.css b/packages/client/ui-theme/src/styles/glass.css
+deleted file mode 100644
+index e69de29b..00000000
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index c2f465fe..c0a75f8a 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -3356,6 +3356,9 @@ importers:
+       '@deepseek-ai/dsh-client-ui-file-drag':
+         specifier: workspace:*
+         version: link:../../client/ui-file-drag
++      '@deepseek-ai/dsh-client-ui-glass':
++        specifier: workspace:*
++        version: link:../../client/ui-glass
+       '@deepseek-ai/dsh-client-ui-goal':
+         specifier: workspace:*
+         version: link:../../client/ui-goal
+@@ -5432,6 +5435,49 @@ importers:
+         specifier: ^19.3.1
+         version: 19.3.1
+ 
++  packages/client/ui-glass:
++    dependencies:
++      '@deepseek-ai/schemastery':
++        specifier: link:../../../vendor/schemastery
++        version: link:../../../vendor/schemastery
++    devDependencies:
++      '@deepseek-ai/cordis':
++        specifier: workspace:~
++        version: link:../../../vendor/cordis
++      '@deepseek-ai/dsh-api-remotes':
++        specifier: workspace:*
++        version: link:../../api/remotes
++      '@deepseek-ai/dsh-client-connection':
++        specifier: workspace:*
++        version: link:../connection
++      '@deepseek-ai/dsh-client-locale':
++        specifier: workspace:*
++        version: link:../locale
++      '@deepseek-ai/dsh-client-store':
++        specifier: workspace:*
++        version: link:../store
++      '@deepseek-ai/dsh-client-ui-primitives':
++        specifier: workspace:*
++        version: link:../ui-primitives
++      '@deepseek-ai/dsh-client-ui-renderer':
++        specifier: workspace:*
++        version: link:../ui-renderer
++      '@deepseek-ai/dsh-client-ui-settings':
++        specifier: workspace:*
++        version: link:../ui-settings
++      '@deepseek-ai/dsh-client-ui-slots':
++        specifier: workspace:*
++        version: link:../ui-slots
++      '@deepseek-ai/dsh-host-webserver':
++        specifier: workspace:*
++        version: link:../../host/webserver
++      '@deepseek-ai/dsh-settings':
++        specifier: workspace:*
++        version: link:../../settings/settings
++      react:
++        specifier: ^19.3.1
++        version: 19.3.1
++
+   packages/client/ui-goal:
+     devDependencies:
+       '@deepseek-ai/cordis':
+diff --git a/tsconfig.base.json b/tsconfig.base.json
+index 22e4ea46..b6f8fb58 100644
+--- a/tsconfig.base.json
++++ b/tsconfig.base.json
+@@ -437,6 +437,7 @@
+       "@deepseek-ai/dsh-client-ui-workspace": ["./packages/client/ui-workspace/src"],
+       "@deepseek-ai/dsh-client-ui-theme": ["./packages/client/ui-theme/src"],
+       "@deepseek-ai/dsh-client-ui-theme/brand-font.css": ["./packages/client/ui-theme/src/styles/brand-font.css"],
++      "@deepseek-ai/dsh-client-ui-glass": ["./packages/client/ui-glass/src"],
+       "@deepseek-ai/dsh-client-ui-settings": ["./packages/client/ui-settings/src"],
+       "@deepseek-ai/dsh-client-ui-settings-general": ["./packages/client/ui-settings-general/src"],
+       "@deepseek-ai/dsh-client-ui-settings-general/types": ["./packages/client/ui-settings-general/src/types.ts"],
+diff --git a/tsconfig.client.json b/tsconfig.client.json
+index d28aaaef..14795abb 100644
+--- a/tsconfig.client.json
++++ b/tsconfig.client.json
+@@ -173,6 +173,7 @@
+     { "path": "./packages/session-query/session-log-export/tsconfig.client.json" },
+     { "path": "./packages/client/ui-open-in-app" },
+     { "path": "./packages/client/ui-theme/tsconfig.client.json" },
++    { "path": "./packages/client/ui-glass/tsconfig.client.json" },
+     { "path": "./packages/client/ui-settings/tsconfig.client.json" },
+     { "path": "./packages/client/ui-settings-general/tsconfig.client.json" },
+     { "path": "./packages/client/ui-settings-models" },
+diff --git a/tsconfig.host.json b/tsconfig.host.json
+index 6a1ae500..9648d4fb 100644
+--- a/tsconfig.host.json
++++ b/tsconfig.host.json
+@@ -378,6 +378,7 @@
+     { "path": "./packages/experimental/plugin-market-bundle" },
+     { "path": "./packages/client/locale/tsconfig.host.json" },
+     { "path": "./packages/client/ui-theme/tsconfig.host.json" },
++    { "path": "./packages/client/ui-glass/tsconfig.host.json" },
+     { "path": "./packages/client/ui-chat/tsconfig.host.json" },
+     { "path": "./packages/client/ui-conversation/tsconfig.host.json" },
+     { "path": "./packages/client/ui-workspace/tsconfig.host.json" },
